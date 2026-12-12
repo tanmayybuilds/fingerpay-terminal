@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f6f2">
+<title>FingerPay</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .hero { padding: 30px 0 22px; }
+  .hero p { color: var(--muted); max-width: 580px; margin: 8px 0 0; }
+  .modes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top: 14px; }
+  .modes .card { margin-top: 0; }
+  .modes svg { width: 30px; height: 30px; color: var(--accent); }
+  .modes b { display: block; margin: 8px 0 4px; }
+  .cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span id="b"></span></div>
+  <div class="hero">
+    <h1>Pay with your card, your finger, or both.</h1>
+    <p>Each customer chooses how secure their wallet is. The merchant enters the amount, and the customer taps and/or touches the terminal. Money moves instantly and both phones get notified.</p>
+    <div class="cta"><a class="btn primary" href="/app.html">Open the app</a><a class="btn" href="/admin.html">Admin</a></div>
+  </div>
+  <div class="modes" id="modes"></div>
+</div>
+<script src="/app.js"></script>
+<script>
+  document.getElementById('b').innerHTML = brand();
+  document.getElementById('modes').innerHTML = [
+    [CARD_SVG, 'Card only', '1 factor: just tap your card.'],
+    [FINGER_SVG, 'Fingerprint only', '1 factor: no card or phone needed.'],
+    [BOTH_SVG, 'Card + fingerprint', '2 factors: a card alone cannot pay.'],
+  ].map(([i, t, d]) => `<div class="card">${i}<b>${t}</b><span class="muted small">${d}</span></div>`).join('');
+</script>
+</body>
+</html>

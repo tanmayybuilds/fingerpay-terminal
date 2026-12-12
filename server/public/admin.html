@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FingerPay · Admin</title>
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/admin-ui.css">
+<style>
+  .hidden { display: none !important; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px;
+       padding: 0 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 12px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { text-align: right; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .banner { display: none; align-items: center; gap: 14px; border-color: #5a4a1f; }
+  .banner.show { display: flex; }
+  .banner .orb { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none;
+                 color: var(--warn); background: var(--panel-2); animation: pulse 1.4s infinite; }
+  .banner .orb svg { width: 26px; height: 26px; }
+  .banner.ok { border-color: #1f5a45; } .banner.ok .orb { color: var(--accent); animation: none; }
+  .banner.bad { border-color: #5a2626; } .banner.bad .orb { color: var(--bad); animation: none; }
+  .banner .grow { flex: 1; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(251,191,36,.35); } 50% { box-shadow: 0 0 0 12px rgba(251,191,36,0); } }
+  .two { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+  .two > .card { margin-top: 0; }
+  code { font-family: var(--mono); background: var(--bg); border: 1px solid var(--line); padding: 2px 7px; border-radius: 7px; font-size: 13px; }
+  .login { max-width: 360px; margin: 14vh auto 0; }
+  @media (max-width: 760px) {
+    .two { grid-template-columns: 1fr; }
+    thead { display: none; }
+    tr { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    td { padding: 0; border: 0; }
+    td.full { grid-column: 1 / -1; }
+    td.num { text-align: left; }
+    .acts { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+<div id="connection" class="connection hidden" role="status"></div>
+  <section id="vLogin" class="login hidden">
+    <div class="top"><span id="b1"></span></div>
+    <div class="card">
+      <p class="eyebrow">Control room</p><h1>Welcome back.</h1><p class="muted small">Manage the people and terminal behind every payment.</p>
+      <form id="loginForm" style="display:grid;gap:10px">
+        <label for="pin">Administrator PIN</label><input id="pin" autocomplete="current-password" type="password" inputmode="numeric" placeholder="Admin PIN" required>
+        <button class="primary">Sign in</button>
+      </form>
+      <p class="small muted" style="margin-bottom:0">Use your administrator PIN. Need help? Contact the project owner.</p>
+    </div>
+  </section>
+
+  <section id="vMain" class="hidden">
+    <div class="top"><span id="b2"></span><div class="right"><a class="btn sm" href="/app.html">Open app ↗</a><button class="sm" id="signOut">Sign out</button></div></div>
+
+    <header class="pagehead"><p class="eyebrow">Administrator</p><h1>Everything, at a glance.</h1><p>Link your terminal, manage demo wallets and keep payments moving.</p></header>
+    <div class="metrics" id="metrics"></div>
+    <div class="card banner" id="enroll" role="status">
+      <div class="orb" id="eIcon"></div>
+      <div class="grow"><b id="eTitle"></b><div class="muted small" id="eSub"></div></div>
+      <button class="sm" id="eBtn"></button>
+    </div>
+
+    <div class="card" id="termCard"></div>
+
+    <div class="two" style="margin-top:14px">
+      <div class="card">
+        <h2>Add a customer</h2><p class="small muted">Create a wallet, then link a card or enroll a fingerprint.</p>
+        <form id="custForm" style="display:grid;gap:10px">
+          <div><label for="cName">Name · up to 16 English characters</label><input id="cName" maxlength="16" placeholder="Name (shown on terminal)" required></div>
+          <div><label for="cPhone">Phone number</label><input id="cPhone" type="tel" inputmode="numeric" placeholder="Phone number" required></div>
+          <div class="row" style="gap:10px">
+            <div><label for="cPin">PIN · 4–6 digits</label><input id="cPin" inputmode="numeric" maxlength="6" placeholder="PIN (4–6 digits)" required type="password" autocomplete="new-password" pattern="[0-9]{4,6}"></div>
+            <div><label for="cBal">Opening demo credit (₹)</label><input id="cBal" type="number" min="0" step="1" placeholder="Opening ₹" value="500"></div>
+          </div>
+          <button class="primary">Create customer</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Add a merchant</h2><p class="small muted">Create a shop, then assign it to the terminal.</p>
+        <form id="merchForm" style="display:grid;gap:10px">
+          <div><label for="mShop">Shop name · up to 16 English characters</label><input id="mShop" maxlength="16" placeholder="Shop name (shown on terminal)" required></div>
+          <div><label for="mPhone">Phone number</label><input id="mPhone" type="tel" inputmode="numeric" placeholder="Phone number" required></div>
+          <div><label for="mPin">PIN · 4–6 digits</label><input id="mPin" inputmode="numeric" maxlength="6" placeholder="PIN (4–6 digits)" required type="password" autocomplete="new-password" pattern="[0-9]{4,6}"></div>
+          <button class="primary">Create merchant</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card"><div class="section-toolbar"><h2>Customers</h2><div><label for="customerSearch" class="sr-only">Search customers</label><input id="customerSearch" type="search" placeholder="Search name or phone"></div></div><div id="customers"></div></div>
+    <div class="card"><h2>Merchants</h2><div id="merchants"></div></div>
+    <div class="card"><h2>Recent payments</h2><ul class="list payment-list" id="payments" aria-label="Recent payments"></ul><button class="payment-more hidden" id="paymentsMore" type="button" aria-controls="payments">Load more payments</button></div>
+    <footer class="rowline"><span>Demo · All balances are demo credit</span><a href="/terminal.html" target="_blank" rel="noopener">Open terminal simulator ↗</a></footer>
+  </section>
+</main>
+<script src="/app.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  $('b1').innerHTML = $('b2').innerHTML = brand('Admin');
+  let data = null;
+  const adminPayments = createPaymentList({ listId: 'payments', buttonId: 'paymentsMore', url: '/api/admin/payments', showShop: true });
+
+  async function load() {
+    try { data = await api('GET', '/api/admin/overview'); }
+    catch (e) { if (e.status === 401) { $('vLogin').classList.remove('hidden'); $('vMain').classList.add('hidden'); return; } $('connection').textContent = 'Unable to connect. Reconnecting…'; $('connection').classList.remove('hidden'); return; }
+    $('connection').classList.add('hidden');
+    $('vLogin').classList.add('hidden'); $('vMain').classList.remove('hidden');
+    render();
+  }
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = e.submitter; b.disabled = true; b.textContent = 'Signing in…';
+    try { await api('POST', '/api/admin/login', { pin: $('pin').value }); $('pin').value = ''; await load(); }
+    catch (err) { toast(err.message, true); }
+    finally { b.disabled = false; b.textContent = 'Sign in'; }
+  });
+
+  $('signOut').onclick = async () => { try { await api('POST', '/api/logout'); adminPayments.reset(); await load(); } catch (e) { toast(e.message, true); } };
+  $('customerSearch').oninput = () => { if (data) render(); };
+  const MODE = { card: 'Card only', finger: 'Fingerprint only', both: 'Card + fingerprint' };
+
+  function render() {
+    const t = data.terminals[0];
+    const connectionsOpen = $('connectionDetails')?.open || false;
+    $('metrics').innerHTML = [[data.customers.length, 'Customers'], [data.merchants.length, 'Shops'], [data.payments.filter(p => p.status === 'paid').length, 'Paid · latest 5 requests'], [t?.online ? 'Online' : 'Offline', 'Terminal status']].map(([v,l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+    $('termCard').innerHTML = t ? `
+      <div class="terminal-layout"><div><p class="eyebrow">Payment terminal</p><h2>${esc(t.name)}</h2><span class="pill"><span class="dot ${t.online ? 'on' : ''}"></span>${t.online ? 'Connected and ready' : 'Offline · check power and Wi-Fi'}</span></div>
+      <div><label for="termMerchant">Linked shop</label><select id="termMerchant">${['<option value="">Choose a shop</option>', ...data.merchants.map(m => `<option value="${m.id}" ${m.id === t.merchant_id ? 'selected' : ''}>${esc(m.shop_name)}</option>`)].join('')}</select><p class="small muted">New requests go to this shop’s wallet.</p></div></div>
+      <details id="connectionDetails" ${connectionsOpen ? 'open' : ''}><summary>Advanced connection settings</summary><p class="small muted">Keep the terminal key private. The simulator must stay off while the physical terminal is running.</p><label for="terminalKey">Terminal key</label><input id="terminalKey" type="password" value="${esc(t.key)}" readonly><button class="sm" id="revealKey" type="button">Show key</button></details>` : '<h2>No terminal configured</h2><p class="muted">Contact the project owner to set up a terminal.</p>';
+    if (t) {
+      $('termMerchant').onchange = async (e) => {
+        const target = e.target; target.disabled = true;
+        try { await api('POST', `/api/admin/terminals/${t.id}`, { merchant_id: target.value || null }); toast('Linked shop updated'); await load(); }
+        catch (err) { toast(err.message, true); target.value = t.merchant_id || ''; }
+        finally { target.disabled = false; }
+      };
+      $('revealKey').onclick = () => { const key = $('terminalKey'); const hidden = key.type === 'password'; key.type = hidden ? 'text' : 'password'; $('revealKey').textContent = hidden ? 'Hide key' : 'Show key'; };
+    }
+    const query = $('customerSearch').value.trim().toLowerCase();
+    const customers = data.customers.filter(c => `${c.name} ${c.phone}`.toLowerCase().includes(query));
+
+    // customers
+    $('customers').innerHTML = customers.length ? `<table><thead><tr><th>Customer</th><th>Security</th><th class="num">Balance</th><th class="num">Wallet actions</th></tr></thead><tbody>${
+      customers.map((c) => `<tr>
+        <td><b>${esc(c.name)}</b><div class="small muted">${esc(c.phone)}</div></td>
+        <td><div class="tags"><span class="tag">${MODE[c.auth_mode]}</span>
+          ${c.card_uid ? `<span class="tag ok">Card ${esc(c.card_uid)}</span>` : '<span class="tag">No card</span>'}
+          ${c.finger_id ? `<span class="tag ok">Finger #${c.finger_id}</span>` : '<span class="tag">No finger</span>'}</div></td>
+        <td class="num amt">${inr(c.balance)}</td>
+        <td class="full"><div class="acts">
+          <button class="sm" onclick="topup(${c.id},100)">+₹100</button>
+          <button class="sm" onclick="topup(${c.id},500)">+₹500</button>
+          <button class="sm" onclick="topupOther(${c.id})">+ Other</button>
+          <button class="sm" onclick="enroll(${c.id},'card')">${c.card_uid ? 'Replace card' : 'Link card'}</button>
+          <button class="sm" onclick="enroll(${c.id},'finger')">${c.finger_id ? 'Re-enrol finger' : 'Enrol finger'}</button>
+          ${c.card_uid ? `<button class="sm" onclick="unlink(${c.id},'card')">Unlink card</button>` : ''}
+          ${c.finger_id ? `<button class="sm" onclick="unlink(${c.id},'finger')">Unlink finger</button>` : ''}
+          <button class="sm" onclick="resetPin(${c.id})">Reset PIN</button>
+          <button class="sm danger" onclick="delCustomer(${c.id})">Delete</button>
+        </div></td></tr>`).join('')}</tbody></table>` : `<div class="empty">${query ? 'No customers match this search.' : 'Create a customer above to get started.'}</div>`;
+
+    // merchants
+    $('merchants').innerHTML = data.merchants.length ? `<ul class="list">${data.merchants.map((m) => `
+      <li><div><b>${esc(m.shop_name)}</b><div class="small muted">${esc(m.phone)}${data.terminals.some((t) => t.merchant_id === m.id) ? ' · has terminal' : ''}</div></div>
+        <div style="display:flex;gap:10px;align-items:center"><span class="amt">${inr(m.balance)}</span>
+        <button class="sm danger" onclick="delMerchant(${m.id})">Delete</button></div></li>`).join('')}</ul>`
+      : '<div class="empty">No merchants yet</div>';
+
+    // payments
+    adminPayments.update(data.payments, data.payments_has_more, 'admin');
+
+    renderEnroll(data.enrollment);
+  }
+
+  // forms
+  $('custForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = e.submitter; if (b.disabled) return; b.disabled = true;
+    try {
+      const c = await api('POST', '/api/admin/customers', { name: $('cName').value, phone: $('cPhone').value, pin: $('cPin').value, balance: $('cBal').value });
+      toast(`Created ${c.name}`); $('cName').value = $('cPhone').value = $('cPin').value = ''; await load();
+    } catch (err) { toast(err.message, true); }
+    finally { b.disabled = false; }
+  });
+  $('merchForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = e.submitter; if (b.disabled) return; b.disabled = true;
+    try {
+      const m = await api('POST', '/api/admin/merchants', { shop_name: $('mShop').value, phone: $('mPhone').value, pin: $('mPin').value });
+      toast(`Created ${m.shop_name}`); $('mShop').value = $('mPhone').value = $('mPin').value = ''; await load();
+    } catch (err) { toast(err.message, true); }
+    finally { b.disabled = false; }
+  });
+
+  // actions
+  const act = (p) => p.catch((e) => toast(e.message, true));
+  const nameOf = (id) => data.customers.find((c) => c.id === id)?.name || 'customer';
+  function topup(id, amount) { act(api('POST', `/api/admin/customers/${id}/topup`, { amount }).then((c) => toast(`${c.name}: ${inr(c.balance)}`))); }
+  function topupOther(id) { const v = prompt('Top-up amount (₹)'); if (v) topup(id, Number(v)); }
+  function enroll(id, kind) { act(api('POST', `/api/admin/customers/${id}/enroll`, { kind })); }
+  function unlink(id, kind) {
+    if (confirm(`Unlink ${nameOf(id)}'s ${kind === 'card' ? 'card' : 'fingerprint'}?`)) act(api('POST', `/api/admin/customers/${id}/unlink`, { kind }));
+  }
+  function resetPin(id) {
+    const pin = prompt(`New PIN for ${nameOf(id)} (4–6 digits)`);
+    if (pin) act(api('POST', `/api/admin/customers/${id}/pin`, { pin }).then(() => toast('PIN reset')));
+  }
+  function delCustomer(id) { if (confirm(`Delete ${nameOf(id)} and their wallet? This cannot be undone.`)) act(api('DELETE', `/api/admin/customers/${id}`)); }
+  function delMerchant(id) {
+    const m = data.merchants.find((x) => x.id === id);
+    if (confirm(`Delete ${m?.shop_name || 'merchant'}? This cannot be undone.`)) act(api('DELETE', `/api/admin/merchants/${id}`));
+  }
+
+  // enrolment banner
+  let hideTimer;
+  function renderEnroll(e) {
+    const b = $('enroll');
+    const old = e && ['done', 'failed'].includes(e.status) && Date.now() - e.updated_at > 20_000;
+    if (!e || e.status === 'cancelled' || old) { b.className = 'card banner'; return; }
+    clearTimeout(hideTimer);
+    const what = e.kind === 'card' ? 'card' : 'fingerprint';
+    $('eIcon').innerHTML = e.kind === 'card' ? CARD_SVG : FINGER_SVG;
+    const set = (cls, title, sub, btn, fn) => {
+      b.className = `card banner show ${cls}`; $('eTitle').textContent = title; $('eSub').textContent = sub;
+      $('eBtn').textContent = btn; $('eBtn').onclick = fn;
+    };
+    const cancel = () => act(api('POST', `/api/admin/enrollments/${e.id}/cancel`));
+    const dismiss = () => { b.className = 'card banner'; };
+    if (e.status === 'pending') set('', `Linking ${e.name}'s ${what}…`, 'Waiting for the terminal', 'Cancel', cancel);
+    else if (e.status === 'in_progress') set('', `Linking ${e.name}'s ${what}`, e.kind === 'card' ? 'Tap the card on the terminal' : `Place, lift, and place the finger again (slot #${e.finger_id})`, 'Cancel', cancel);
+    else if (e.status === 'done') { set('ok', `${e.name}'s ${what} linked`, e.kind === 'card' ? `Card ${e.card_uid}` : `Finger #${e.finger_id}`, 'OK', dismiss); hideTimer = setTimeout(dismiss, 6000); }
+    else if (e.status === 'failed') set('bad', `Couldn't link ${e.name}'s ${what}`, e.reason || 'Try again', 'OK', dismiss);
+  }
+
+  load();
+  let t;
+  onLive(() => { clearTimeout(t); t = setTimeout(() => { if (!$('vMain').classList.contains('hidden')) load(); }, 200); });
+  setInterval(() => { load(); }, 10_000);
+</script>
+</body>
+</html>

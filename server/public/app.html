@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="FingerPay">
+<title>FingerPay</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/app-ui.css">
+</head>
+<body>
+<main class="wrap app-wrap">
+  <div id="connection" class="connection hidden" role="status"></div>
+  <section id="vLogin" class="login hidden">
+    <a href="/" aria-label="FingerPay home"><img class="logo" src="/icons/icon-192.png" alt=""></a>
+    <p class="eyebrow">Your everyday wallet, with a personal touch</p>
+    <h1>Welcome to<br>FingerPay.</h1>
+    <p class="muted">Your wallet or your shop. One simple sign-in.</p>
+    <form id="loginForm">
+      <div><label for="lPhone">Phone number</label><input id="lPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Your registered number" required></div>
+      <div><label for="lPin">PIN</label><input id="lPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="4–6 digit PIN" minlength="4" maxlength="6" pattern="[0-9]{4,6}" required></div>
+      <p id="loginError" class="form-error hidden" role="alert"></p>
+      <button class="primary" type="submit">Sign in →</button>
+    </form>
+    <p class="footnote">Need an account or a new PIN? Ask the admin.</p>
+    <p class="footnote"><a href="/">Explore FingerPay</a> · Demo · No real money</p>
+  </section>
+  <section id="vCustomer" class="app-section hidden">
+    <div class="top">${BRAND}<div class="right"><span class="pill">Demo wallet</span><button class="sm hidden" data-install>Install app</button></div></div>
+    <header class="pagehead"><p class="eyebrow">Your wallet</p><h1>Ready for your next tap.</h1><p>Your balance, your payment choice, all in one place.</p></header>
+    <div class="wallet-stack">    <div class="card walletcard">
+      <div class="who"><span class="name" id="cName"></span><span class="chip" id="cModeChip"></span></div>
+      <div><div class="lbl">Available demo balance</div><div class="bal" id="cBal"></div></div>
+      <div class="wallet-foot"><span>FINGERPAY WALLET</span><span>Demo credit</span></div>
+    </div>
+    <div class="card"><div class="rowline"><div><h2 style="margin-bottom:4px">Payment alerts</h2><div class="small muted" id="pushText">Checking alert support…</div></div><button class="sm" id="pushBtn">Turn on</button></div></div>
+    </div>
+    <div class="card security-card"><p class="eyebrow">You're in control</p><h2>How would you like to pay?</h2>
+      <p class="small muted" style="margin:-4px 0 20px">Choose what you present at the terminal. Card + fingerprint requires both to match your wallet.</p>
+      <div class="modes" id="modes" role="group" aria-label="Payment method"></div>
+      <p class="footnote">Missing a card or fingerprint? Your administrator can link it for you.</p>
+    </div>
+    <div class="card history-card"><div class="rowline"><h2>Wallet activity</h2><span class="small muted">Latest transactions</span></div><ul class="list" id="cHistory"></ul></div>
+    <div class="links"><button data-pin>Change PIN</button><button data-logout>Sign out</button></div>
+    <p class="footnote" style="text-align:center">Demo credit only. Internet is required for payments and balance updates.</p>
+  </section>
+  <section id="vMerchant" class="app-section hidden">
+    <div class="top">${BRAND}<div class="right"><button class="sm hidden" data-install>Install app</button><span class="pill"><span class="dot" id="mDot"></span><span id="mTerm">Checking terminal…</span></span></div></div>
+    <header class="pagehead"><p class="eyebrow">Merchant workspace</p><h1>Make the next sale simple.</h1><p>Enter an amount. Your customer verifies at the terminal.</p></header>
+    <div class="card shopbar"><div><div class="small muted">Your shop</div><b id="mShop"></b></div><div style="text-align:right"><div class="small muted">Demo wallet balance</div><div class="bal" id="mBal"></div></div></div>
+    <div class="card checkout-card"><h2>New payment</h2><p class="small muted" style="margin-top:-10px">Amount in INR · Maximum ₹10,000</p><div class="display" aria-live="polite" aria-label="Payment amount"><span class="cur">₹</span><span class="val" id="val">0</span></div><div class="keys" id="keys" aria-label="Amount keypad"></div><button class="primary charge" id="charge" disabled>Enter an amount</button><p id="chargeHint" class="footnote" style="text-align:center">Check the amount before requesting payment.</p></div>
+    <div class="card sales-card"><div class="payments-heading"><div><h2>Recent payments</h2><p>Your latest payment requests</p></div><button class="sm" id="mPushBtn" aria-label="Payment alerts">Alerts</button></div><ul class="list payment-list" id="mSales" aria-label="Recent payments"></ul><button class="payment-more hidden" id="mSalesMore" type="button" aria-controls="mSales">Load more payments</button></div>
+    <div class="links"><button data-pin>Change PIN</button><button data-logout>Sign out</button></div>
+    <p class="footnote" style="text-align:center">Demo · Payments transfer demo credit.</p>
+  </section>
+</main>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle" aria-describedby="sSub" tabindex="-1"><div class="card"><div class="orb" id="orb" aria-hidden="true"></div><h3 id="sTitle" aria-live="polite"></h3><div class="big" id="sAmt"></div><div class="muted" id="sSub"></div><ul class="steps" id="sSteps"></ul><div class="actions" id="sActions"></div></div></div>
+<dialog id="pinDialog" aria-labelledby="pinTitle"><form id="pinForm"><h2 id="pinTitle">Change your PIN</h2><div><label for="oldPin">Current PIN</label><input id="oldPin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4,6}" maxlength="6" required></div><div><label for="newPin">New PIN · 4–6 digits</label><input id="newPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4,6}" maxlength="6" required></div><p class="form-error hidden" id="pinError" role="alert"></p><div class="actions"><button type="button" id="closePin">Cancel</button><button class="primary">Save PIN</button></div></form></dialog>
+
+<script src="/app.js"></script>
+<script>
+  // brand header in each section
+  document.querySelectorAll('.top').forEach((t) => { t.innerHTML = t.innerHTML.replace('${BRAND}', brand()); });
+
+  const $ = (id) => document.getElementById(id);
+  const merchantPayments = createPaymentList({ listId: 'mSales', buttonId: 'mSalesMore', url: '/api/merchant/payments' });
+  let me = null, live = null, charging = false, modeSaving = false, serverAvailable = false;
+
+  // ================================================================ boot
+  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+  function connection(ok, message = '') {
+    serverAvailable = ok;
+    $('connection').textContent = message;
+    $('connection').classList.toggle('hidden', ok);
+    if (me?.role === 'merchant') renderAmount();
+  }
+  async function boot() {
+    let next;
+    try { next = await api('GET', '/api/me'); connection(true); }
+    catch (err) {
+      connection(false, 'Unable to connect. Payments and balances need internet. Reconnecting…');
+      if (!me) { $('vLogin').classList.remove('hidden'); $('loginError').textContent = 'Connect to the internet, then try signing in.'; $('loginError').classList.remove('hidden'); }
+      return;
+    }
+    me = next;
+    $('vLogin').classList.toggle('hidden', !!me.role);
+    $('vCustomer').classList.toggle('hidden', me.role !== 'customer');
+    $('vMerchant').classList.toggle('hidden', me.role !== 'merchant');
+    if (!me.role) return;
+    if (me.role === 'customer') renderCustomer(); else renderMerchant();
+    refreshPushUi();
+    if (window.Notification?.permission === 'granted') subscribePush(true);
+    if (!live) { onLive(onEvent); live = true; }
+  }
+  addEventListener('offline', () => connection(false, 'You’re offline. Payments are paused until you reconnect.'));
+  addEventListener('online', boot);
+  setInterval(() => { if (!serverAvailable && !document.hidden) boot(); }, 10000);
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); const btn = e.submitter || $('loginForm').querySelector('button');
+    if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Signing in…'; $('loginError').classList.add('hidden');
+    try { await api('POST', '/api/login', { phone: $('lPhone').value, pin: $('lPin').value }); $('lPin').value = ''; await boot(); }
+    catch (err) { $('loginError').textContent = err.message; $('loginError').classList.remove('hidden'); }
+    finally { btn.disabled = false; btn.textContent = 'Sign in →'; }
+  });
+  document.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-logout]')) {
+      try { await api('POST', '/api/logout'); closeSheet(false); me = null; lastBal = null; merchantPayments.reset(); await boot(); }
+      catch (err) { toast(err.message, true); }
+    }
+    if (e.target.closest('[data-pin]')) { $('pinForm').reset(); $('pinError').classList.add('hidden'); $('pinDialog').showModal(); }
+    if (e.target.closest('[data-install]')) installApp();
+  });
+  $('closePin').onclick = () => $('pinDialog').close();
+  $('pinForm').onsubmit = async (e) => {
+    e.preventDefault(); const btn = e.submitter; btn.disabled = true;
+    try { await api('POST', '/api/me/pin', { old: $('oldPin').value, new: $('newPin').value }); $('pinDialog').close(); $('pinForm').reset(); toast('Your PIN has been updated'); }
+    catch (err) { $('pinError').textContent = err.message; $('pinError').classList.remove('hidden'); }
+    finally { btn.disabled = false; }
+  };
+
+  // ================================================================ customer
+  const MODE_INFO = {
+    card:   { icon: CARD_SVG,   title: 'Card only',          sub: 'Just tap your card',                    lvl: 1, needs: ['card'] },
+    finger: { icon: FINGER_SVG, title: 'Fingerprint only',   sub: 'Just place your finger',                lvl: 1, needs: ['finger'] },
+    both:   { icon: BOTH_SVG,   title: 'Card + fingerprint', sub: 'Present both, in either order', lvl: 2, needs: ['card', 'finger'] },
+  };
+  let lastBal = null;
+
+  function renderCustomer() {
+    $('cName').textContent = me.name;
+    $('cModeChip').innerHTML = `${MODE_INFO[me.auth_mode].icon}${esc(MODE_INFO[me.auth_mode].title)}`;
+    const bal = $('cBal');
+    if (lastBal !== null && lastBal !== me.balance) { bal.classList.add('flash'); setTimeout(() => bal.classList.remove('flash'), 1200); }
+    lastBal = me.balance;
+    bal.textContent = inr(me.balance);
+
+    const have = { card: me.has_card, finger: me.has_finger };
+    $('modes').innerHTML = Object.entries(MODE_INFO).map(([k, m]) => {
+      const ok = m.needs.every((n) => have[n]);
+      const reqs = m.needs.map((n) => have[n]
+        ? `<span class="tag ok">${n === 'card' ? 'Card linked' : 'Fingerprint enrolled'}</span>`
+        : `<span class="tag">${n === 'card' ? 'No card linked' : 'No finger enrolled'}</span>`).join('');
+      return `<button class="mode ${me.auth_mode === k ? 'on' : ''}" data-mode="${k}" aria-pressed="${me.auth_mode === k}" ${ok ? '' : 'disabled'}>
+        <span class="mi">${m.icon}</span>
+        <span class="mt"><b>${m.title}<span class="strength ${m.lvl === 2 ? 's2' : 's1'}">${m.lvl === 2 ? '2-factor' : '1-factor'}</span></b>
+          <span>${m.sub}</span><span class="req">${reqs}</span></span>
+        <span class="radio"></span></button>`;
+    }).join('');
+
+    $('cHistory').innerHTML = me.history.length ? me.history.map((t) => `
+      <li><div class="tx"><div class="ic ${t.type === 'topup' ? 'plus' : ''}">${t.type === 'topup' ? '＋' : FINGER_SVG}</div>
+        <div style="min-width:0"><div class="desc">${esc(t.description)}</div><div class="muted small">${when(t.created_at)}</div></div></div>
+        <span class="amt ${t.type === 'topup' ? 'plus' : ''}">${t.type === 'topup' ? '+' : '−'}${inr(t.amount)}</span></li>`).join('')
+      : '<li class="empty">Your first payment or top-up will appear here.</li>';
+  }
+  $('modes').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-mode]'); if (!b || b.disabled || modeSaving) return;
+    modeSaving = true; $('modes').querySelectorAll('button').forEach(x => x.disabled = true);
+    try { await api('POST', '/api/me/mode', { mode: b.dataset.mode }); me = { ...me, ...(await api('GET', '/api/me')) }; renderCustomer();
+          toast(`Security mode: ${MODE_INFO[b.dataset.mode].title}`); }
+    catch (err) { toast(err.message, true); }
+    finally { modeSaving = false; renderCustomer(); }
+  });
+
+  // ================================================================ merchant
+  let entry = '', current = null;
+  const keys = ['1','2','3','4','5','6','7','8','9','.','0','⌫'];
+  $('keys').innerHTML = keys.map((k) => `<button aria-label="${k === '⌫' ? 'Delete last digit' : k === '.' ? 'Decimal point' : k}" data-k="${k}">${k}</button>`).join('');
+  $('keys').addEventListener('click', (e) => { const k = e.target.closest('button')?.dataset.k; if (k) inputDigit(k); });
+  document.addEventListener('keydown', (e) => {
+    if (me?.role !== 'merchant' || $('sheet').classList.contains('show') || $('pinDialog').open || e.target.closest('input, select, textarea, button, a, [contenteditable]')) return;
+    if (/^[0-9.]$/.test(e.key) || ['Backspace','Enter'].includes(e.key)) e.preventDefault();
+    if (/^[0-9.]$/.test(e.key)) inputDigit(e.key);
+    else if (e.key === 'Backspace') inputDigit('⌫');
+    else if (e.key === 'Enter') $('charge').click();
+  });
+  function inputDigit(k) {
+    if (charging || current) return;
+    if (k === '⌫') entry = entry.slice(0, -1);
+    else if (k === '.') { if (!entry.includes('.')) entry = (entry || '0') + '.'; }
+    else {
+      const [i, d] = entry.split('.');
+      if (d !== undefined && d.length >= 2) return;
+      if (d === undefined && i.length >= 5) return;
+      entry = entry === '0' ? k : entry + k;
+    }
+    renderAmount();
+  }
+  function renderAmount() {
+    const n = Number(entry || 0);
+    const [i, d] = entry.split('.');
+    $('val').textContent = entry ? Number(i || 0).toLocaleString('en-IN') + (d !== undefined ? '.' + d : '') : '0';
+    const ready = serverAvailable && me?.terminal?.online;
+    $('charge').disabled = charging || !!current || !ready || !(n > 0 && n <= 10000);
+    $('charge').textContent = charging ? 'Requesting payment…' : n > 0 ? `Request ${inr(n)} →` : 'Enter an amount';
+    $('chargeHint').textContent = !serverAvailable ? 'Reconnect to request a payment.' : !me?.terminal?.online ? 'Your terminal is offline. Power it on and connect its Wi-Fi.' : n > 10000 ? 'Use an amount up to ₹10,000.' : 'Check the amount before requesting payment.';
+  }
+
+  function renderMerchant() {
+    const unfinished = !current && me.sales.find(p => ['pending','processing'].includes(p.status));
+    if (unfinished) { current = unfinished; entry = String(unfinished.amount); showSheet(current); }
+    $('mShop').textContent = me.shop_name; renderAmount();
+    $('mBal').textContent = inr(me.balance);
+    $('mDot').classList.toggle('on', !!me.terminal?.online);
+    $('mTerm').textContent = me.terminal ? `${me.terminal.name} ${me.terminal.online ? 'online' : 'offline'}` : 'No terminal';
+    merchantPayments.update(me.sales, me.sales_has_more, me.id);
+  }
+
+  $('charge').addEventListener('click', async () => {
+    const amount = Number(entry || 0);
+    if (charging || current || !serverAvailable || !me?.terminal?.online || !(amount > 0 && amount <= 10000)) return;
+    charging = true; renderAmount();
+    try { current = await api('POST', '/api/merchant/charge', { amount }); showSheet(current); }
+    catch (err) { toast(err.message, true); }
+    finally { charging = false; renderAmount(); }
+  });
+
+  function showSheet(p) {
+    const orb = $('orb');
+    const stepRow = (state, text) => `<li class="${state}"><span class="st">${state === 'done' ? CHECK_SVG : state === 'bad' ? CROSS_SVG : ''}</span>${esc(text)}</li>`;
+    const open = ['pending', 'processing'].includes(p.status);
+    const steps = [];
+    steps.push(stepRow(p.status === 'pending' ? 'now' : 'done', p.status === 'pending' ? 'Sending to terminal…' : 'Amount shown on terminal'));
+    if (p.status !== 'pending') {
+      if (!p.payer) steps.push(stepRow(open ? 'now' : 'bad', open ? 'Customer: tap card or place finger' : (p.reason || 'Not verified')));
+      else {
+        steps.push(stepRow('done', `Customer identified: ${p.payer}`));
+        const factors = p.auth_mode === 'both' ? ['card', 'finger'] : p.auth_mode ? [p.auth_mode] : [];
+        for (const f of factors) {
+          const ok = f === 'card' ? p.card_ok : p.finger_ok;
+          const label = f === 'card' ? 'Card' : 'Fingerprint';
+          steps.push(stepRow(ok ? 'done' : open ? 'now' : 'bad', ok ? `${label} verified` : open ? `Waiting for ${label.toLowerCase()}…` : `${label} not verified`));
+        }
+      }
+    }
+    if (p.status === 'paid') steps.push(stepRow('done', `${inr(p.amount)} received`));
+
+    const set = (cls, icon, title, sub, actions) => {
+      orb.className = 'orb ' + cls; orb.innerHTML = icon;
+      $('sTitle').textContent = title; $('sAmt').textContent = inr(p.amount); $('sSub').textContent = sub;
+      $('sSteps').innerHTML = steps.join(''); $('sActions').innerHTML = actions;
+    };
+    const cancel = '<button onclick="cancelPay()">Cancel</button>';
+    const again = '<button onclick="closeSheet(false)">Back</button><button class="primary" onclick="closeSheet(false);$(\'charge\').click()">Try again</button>';
+    if (p.status === 'pending' || p.status === 'processing') set('wait', p.card_ok && !p.finger_ok ? FINGER_SVG : p.finger_ok && !p.card_ok ? CARD_SVG : FINGER_SVG,
+      p.payer ? `${p.payer}: second step` : 'Waiting for customer', p.payer ? (p.auth_mode_label || '') : 'Card or fingerprint on the terminal', cancel);
+    else if (p.status === 'paid') set('ok', CHECK_SVG, `Paid by ${p.payer}`, p.auth_mode_label || '', '<button class="primary" onclick="closeSheet(true)">New sale</button>');
+    else if (p.status === 'declined') set('bad', CROSS_SVG, 'Declined', p.reason || '', again);
+    else if (p.status === 'expired') set('bad', CROSS_SVG, 'Timed out', p.reason || '', again);
+    else { closeSheet(false); return; }
+    const wasOpen = $('sheet').classList.contains('show');
+    $('sheet').classList.add('show');
+    document.querySelector('main').inert = true;
+    if (!wasOpen) $('sheet').focus();
+  }
+  async function cancelPay() {
+    if (!current) return;
+    const paymentId = current.id;
+    const btn = $('sActions').querySelector('button'); if (btn) btn.disabled = true;
+    try { await api('POST', `/api/merchant/payments/${paymentId}/cancel`); current = await api('GET', `/api/merchant/payments/${paymentId}`); if (current.status === 'paid') showSheet(current); else { closeSheet(false); toast('Payment cancelled'); } }
+    catch (err) { toast(err.message, true); if (btn) btn.disabled = false; }
+  }
+  function closeSheet(clear) {
+    $('sheet').classList.remove('show'); document.querySelector('main').inert = false;
+    current = null; if (clear) entry = ''; renderAmount();
+    if (me?.role === 'merchant') $('charge').focus();
+  }
+  $('sheet').addEventListener('keydown', e => {
+    const buttons = [...$('sheet').querySelectorAll('button:not(:disabled)')];
+    if (e.key === 'Escape' && current && !['pending', 'processing'].includes(current.status)) closeSheet(false);
+    if (e.key === 'Tab' && buttons.length) {
+      const first = buttons[0], last = buttons[buttons.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === $('sheet'))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || document.activeElement === $('sheet'))) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  // ================================================================ live updates
+  let refreshTimer;
+  async function onEvent(ev) {
+    if (!me?.role) return;
+    if (me.role === 'merchant' && current && ev.type === 'payment' && ev.id === current.id) {
+      current = await api('GET', `/api/merchant/payments/${current.id}`).catch(() => current);
+      if (current) showSheet(current);
+    }
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(async () => {
+      const prev = me;
+      const next = await api('GET', '/api/me').catch(() => null);
+      if (!next) { connection(false, 'Connection lost. Reconnecting…'); return; }
+      connection(true);
+      if (!next.role) return boot();
+      me = next;
+      if (me.role === 'customer') {
+        renderCustomer();
+        const newest = me.history[0], old = prev.history?.[0];
+        if (newest && (!old || newest.id !== old.id) && document.visibilityState === 'visible')
+          toast(newest.type === 'payment' ? `${inr(newest.amount)} ${newest.description.toLowerCase()}` : `${inr(newest.amount)} added`);
+      } else renderMerchant();
+    }, 250);
+  }
+  setInterval(() => { if (me?.role === 'merchant') api('GET', '/api/me').then((m) => { if (m.role) { connection(true); me = m; renderMerchant(); } else boot(); }).catch(() => connection(false, 'Connection lost. Reconnecting…')); }, 10_000);
+
+  // ================================================================ push notifications
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  function pushSupport() {
+    if (!isSecureContext) return 'Open the https:// address of this app to turn on alerts';
+    if (isIOS && !standalone) return 'On iPhone: tap Share → Add to Home Screen, then open FingerPay from there';
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return "This browser can't show alerts";
+    return null;
+  }
+  function refreshPushUi() {
+    const problem = pushSupport();
+    const on = !problem && Notification.permission === 'granted';
+    const text = problem || (on ? 'Alerts enabled on this browser' : Notification.permission === 'denied'
+      ? 'Blocked in browser settings' : 'Get a notification for every payment');
+    $('pushText').textContent = text;
+    for (const id of ['pushBtn', 'mPushBtn']) {
+      $(id).textContent = on ? 'Send test' : id === 'mPushBtn' ? 'Enable alerts' : 'Turn on';
+      $(id).disabled = !!problem || Notification.permission === 'denied';
+    }
+  }
+  function b64ToBytes(b64) {
+    const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+  }
+  async function subscribePush(silent = false) {
+    let subscribed = false;
+    try {
+      if (pushSupport()) throw new Error(pushSupport());
+      if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') throw new Error('Notifications were not allowed');
+      const { key } = await api('GET', '/api/push/key');
+      if (!key) throw new Error('Server has notifications turned off');
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+      await api('POST', '/api/push/subscribe', { subscription: sub.toJSON() });
+      subscribed = true;
+      if (!silent) toast('Payment alerts are on');
+    } catch (e) { if (!silent) toast(e.message, true); }
+    refreshPushUi();
+    return subscribed;
+  }
+  async function pushButton() {
+    try {
+      if (Notification.permission === 'granted') { if (!await subscribePush(true)) { toast('Could not enable alerts. Please try again.', true); return; } await api('POST', '/api/push/test'); toast('Test requested. Check this device for the alert.'); }
+      else await subscribePush();
+    } catch (err) { toast(err.message, true); }
+  }
+  $('pushBtn').onclick = pushButton;
+  $('mPushBtn').onclick = pushButton;
+
+  // ================================================================ install
+  let installEvt = null;
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); installEvt = e;
+    document.querySelectorAll('[data-install]').forEach((b) => b.classList.remove('hidden'));
+  });
+  async function installApp() {
+    if (!installEvt) return;
+    installEvt.prompt(); await installEvt.userChoice; installEvt = null;
+    document.querySelectorAll('[data-install]').forEach((b) => b.classList.add('hidden'));
+  }
+
+  renderAmount();
+  boot();
+</script>
+</body>
+</html>

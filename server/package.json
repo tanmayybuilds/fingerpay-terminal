@@ -1,0 +1,19 @@
+{
+  "name": "fingerpay",
+  "version": "2.0.0",
+  "private": true,
+  "description": "FingerPay: pay with a card, a fingerprint, or both. Server, app and terminal simulator.",
+  "license": "MIT",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node demo.js",
+    "test": "node --test ../tests/"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}

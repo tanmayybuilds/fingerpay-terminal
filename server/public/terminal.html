@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FingerPay · Terminal simulator</title>
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .device { background: linear-gradient(180deg, #2a3442, #1b222c); border: 1px solid #3a4656; border-radius: 22px;
+            padding: 22px 20px 24px; box-shadow: 0 20px 50px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); }
+  .lcd { background: #9fd46c; border-radius: 6px; padding: 12px 10px; margin: 0 auto; max-width: 420px;
+         box-shadow: inset 0 0 0 4px #24361a, inset 0 0 24px rgba(0,60,0,.45);
+         display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; }
+  .lcd span { font: 700 clamp(12px, 3.8vw, 22px)/1.25 var(--mono); color: #1d2d12; text-align: center; background: rgba(0,40,0,.08);
+              border-radius: 2px; min-height: 30px; display: grid; place-items: center; }
+  .pads { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+  .pad { text-align: center; }
+  .pad .label { color: #b8c8d2; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+  .pad .zone { height: 96px; border-radius: 20px; display: grid; place-items: center; transition: box-shadow .2s, color .2s; }
+  .pad .zone svg { width: 54px; height: 54px; }
+  .rfid .zone { background: radial-gradient(circle at 50% 40%, #12324a, #0b1a26 70%); border: 2px solid #1d4b6b; color: #60a5fa; }
+  .fp .zone { background: radial-gradient(circle at 50% 40%, #3a2350, #1a1024 70%); border: 2px solid #4b2e66; color: #b794f4; }
+  .zone.live { box-shadow: 0 0 0 4px rgba(255,255,255,.08), 0 0 26px currentColor; }
+  .opts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; min-height: 36px; }
+  .controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  .switch input { width: auto; }
+  .log { font: 12px/1.5 var(--mono); color: var(--muted); max-height: 180px; overflow: auto; white-space: pre-wrap; word-break: break-all; margin: 0; }
+</style>
+</head>
+<body>
+<div class="wrap narrow">
+  <div class="top"><span id="b"></span><a class="btn sm" href="/admin.html">Admin</a></div>
+
+  <header class="pagehead"><p class="eyebrow">Software testing</p><h1>Terminal simulator</h1><p>Use this only when the physical terminal is disconnected.</p></header><div class="device">
+    <div class="lcd" id="lcd"></div>
+    <div class="pads">
+      <div class="pad rfid"><div class="label">Card reader</div><div class="zone" id="zCard"></div><div class="opts" id="oCard"></div></div>
+      <div class="pad fp"><div class="label">Fingerprint</div><div class="zone" id="zFinger"></div><div class="opts" id="oFinger"></div></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="controls">
+      <label class="switch"><input type="checkbox" id="run"> Simulator connected</label>
+      <span class="muted small">Turn off when the real ESP8266 terminal is running.</span>
+    </div>
+  </div>
+  <div class="card"><h2>Terminal log</h2><pre class="log" id="log"></pre></div>
+</div>
+<script src="/app.js"></script>
+<script>
+  // Behaves exactly like the ESP8266 firmware: polls the server, shows the same
+  // 16x2 text, and sends the same card UIDs / finger IDs.
+  const $ = (id) => document.getElementById(id);
+  $('b').innerHTML = brand('Terminal simulator');
+  $('zCard').innerHTML = CARD_SVG; $('zFinger').innerHTML = FINGER_SVG;
+
+  let KEY = null, people = [];
+  const hdr = () => ({ 'X-Terminal-Key': KEY, 'Content-Type': 'application/json' });
+  const tget = (u) => fetch(u, { headers: hdr() }).then((r) => r.json());
+  const tpost = (u, b = {}) => fetch(u, { method: 'POST', headers: hdr(), body: JSON.stringify(b) }).then((r) => r.json());
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // ---------- LCD
+  function lcd(l1 = '', l2 = '') {
+    const pad = (s) => (s + ' '.repeat(16)).slice(0, 16);
+    $('lcd').innerHTML = (pad(l1) + pad(l2)).split('').map((c) => `<span>${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
+  }
+  const center = (s) => ' '.repeat(Math.max(0, Math.floor((16 - s.length) / 2))) + s;
+  function log(m) { $('log').textContent = `${new Date().toLocaleTimeString()}  ${m}\n` + $('log').textContent.slice(0, 5000); }
+
+  // ---------- simulated card / finger input
+  let waiter = null;
+  function clearInputs() {
+    waiter = null; $('oCard').innerHTML = $('oFinger').innerHTML = '';
+    $('zCard').classList.remove('live'); $('zFinger').classList.remove('live');
+  }
+  function offer(accept) {   // accept: {card:bool, finger:bool, enroll?:'card'|'finger'}
+    const btn = (kind, val, label, cls = '') => `<button class="sm ${cls}" data-kind="${kind}" data-val="${esc(val)}">${esc(label)}</button>`;
+    if (accept.card) {
+      $('zCard').classList.add('live');
+      $('oCard').innerHTML = accept.enroll === 'card'
+        ? btn('card', randomUid(), 'Tap a new card', 'primary') + people.filter((p) => p.card_uid).map((p) => btn('card', p.card_uid, `${p.name}'s card`)).join('')
+        : people.filter((p) => p.card_uid).map((p) => btn('card', p.card_uid, `${p.name}'s card`)).join('') + btn('card', 'DE:AD:BE:EF', 'Unknown card', 'danger');
+    }
+    if (accept.finger) {
+      $('zFinger').classList.add('live');
+      $('oFinger').innerHTML = accept.enroll === 'finger'
+        ? btn('finger', 'ok', 'Place finger', 'primary') + btn('finger', 'bad', 'Bad scan', 'danger')
+        : people.filter((p) => p.finger_id).map((p) => btn('finger', p.finger_id, `${p.name}'s finger`)).join('') + btn('finger', '-1', 'Unknown finger', 'danger');
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-kind]'); if (!b || !waiter) return;
+    const w = waiter; clearInputs(); w({ kind: b.dataset.kind, val: b.dataset.val });
+  });
+  function waitInput(accept, ms) {
+    return new Promise((resolve) => {
+      offer(accept);
+      const t = setTimeout(() => { clearInputs(); resolve(null); }, ms);
+      waiter = (v) => { clearTimeout(t); resolve(v); };
+    });
+  }
+  function randomUid() { return Array.from({ length: 4 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0').toUpperCase()).join(':'); }
+
+  // ---------- flows (mirror the firmware)
+  const authBody = (inp) => inp.kind === 'card' ? { method: 'card', uid: inp.val } : { method: 'finger', finger_id: Number(inp.val) };
+
+  async function handlePay(cmd) {
+    log(`pay #${cmd.id}: Rs ${cmd.amount} at ${cmd.merchant}`);
+    lcd(`Pay Rs ${cmd.amount}`, 'Card or finger');
+    let inp = await waitInput({ card: true, finger: true }, 15_000);
+    while (true) {
+      if (!inp) { lcd('Timed out', 'Cancelled'); await tpost(`/api/terminal/pay/${cmd.id}/timeout`); log('timeout'); await sleep(2000); return; }
+      lcd(inp.kind === 'card' ? 'Reading card...' : 'Scanning...', ''); await sleep(500);
+      log(`${inp.kind} ${inp.val}`);
+      const r = await tpost(`/api/terminal/pay/${cmd.id}/auth`, authBody(inp));
+      log(JSON.stringify(r));
+      if (r.status === 'next') {
+        lcd(`Hi ${r.name}`, r.need === 'finger' ? 'Now: finger' : 'Now: tap card');
+        inp = await waitInput({ card: r.need === 'card', finger: r.need === 'finger' }, 15_000);
+        continue;
+      }
+      if (r.status === 'paid') lcd(`Paid! ${r.name}`, `Bal Rs ${r.balance}`);
+      else lcd('Declined', r.reason || r.error || 'Error');
+      await sleep(3000);
+      return;
+    }
+  }
+
+  async function handleEnroll(cmd) {
+    log(`enrol ${cmd.kind} for ${cmd.name}${cmd.finger_id ? ' -> slot ' + cmd.finger_id : ''}`);
+    if (cmd.kind === 'card') {
+      lcd(`Card: ${cmd.name}`, 'Tap card now');
+      const inp = await waitInput({ card: true, enroll: 'card' }, 25_000);
+      const r = inp ? await tpost(`/api/terminal/enroll/${cmd.id}`, { ok: true, card_uid: inp.val })
+                    : await tpost(`/api/terminal/enroll/${cmd.id}`, { ok: false, reason: 'Timed out' });
+      log(JSON.stringify(r));
+      lcd(r.ok ? 'Card linked!' : 'Link failed', r.ok ? inp.val.slice(0, 16) : (r.reason || 'Try again'));
+    } else {
+      lcd(`Enrol ${cmd.name}`, 'Place finger');
+      let inp = await waitInput({ finger: true, enroll: 'finger' }, 25_000);
+      if (inp?.val === 'ok') { lcd('Remove finger', ''); await sleep(1200); lcd(`Enrol ${cmd.name}`, 'Place again');
+                               inp = await waitInput({ finger: true, enroll: 'finger' }, 25_000); }
+      const ok = inp?.val === 'ok';
+      const r = await tpost(`/api/terminal/enroll/${cmd.id}`, ok ? { ok: true } : { ok: false, reason: inp ? 'Bad scan' : 'Timed out' });
+      log(JSON.stringify(r));
+      lcd(ok ? 'Saved!' : 'Enrol failed', ok ? `Finger #${cmd.finger_id}` : 'Try again');
+    }
+    await sleep(2500);
+  }
+
+  // ---------- main loop
+  let busy = false, shop = null;
+  const run = $('run');
+  run.checked = false; // Explicit opt-in each visit prevents competing with the physical terminal.
+  run.addEventListener('change', () => { localStorage.setItem('simRun', run.checked ? '1' : '0'); idle(); });
+  const idle = () => run.checked ? lcd(center('FingerPay'), center(shop || 'Ready')) : lcd(center('FingerPay'), center('(offline)'));
+
+  async function loadAdmin() {
+    try {
+      const d = await api('GET', '/api/admin/overview');
+      KEY = d.terminals[0].key; people = d.customers;
+      return true;
+    } catch (e) {
+      lcd('Sign in as admin', 'to use simulator');
+      if (e.status === 401) setTimeout(() => location.href = '/admin.html', 1800);
+      return false;
+    }
+  }
+
+  async function tick() {
+    if (busy || !run.checked || !KEY) return;
+    busy = true;
+    try {
+      const cmd = await tget('/api/terminal/poll');
+      if (cmd.error) throw new Error(cmd.error);
+      if (cmd.cmd !== 'idle') await loadAdmin();   // refresh who owns which card / finger
+      if (cmd.cmd === 'pay') await handlePay(cmd);
+      else if (cmd.cmd === 'enroll') await handleEnroll(cmd);
+      else shop = cmd.merchant;
+      idle();
+    } catch (e) { lcd('Server error', 'Retrying...'); log(String(e)); await sleep(1500); }
+    finally { busy = false; }
+  }
+
+  lcd(center('FingerPay'), center('Starting...'));
+  loadAdmin().then((ok) => { if (ok) { idle(); setInterval(tick, 1000); } });
+</script>
+</body>
+</html>

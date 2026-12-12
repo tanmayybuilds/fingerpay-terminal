@@ -1,0 +1,6 @@
+node_modules/
+*.db
+*.db-shm
+*.db-wal
+firmware/fingerpay_terminal/config.h
+.DS_Store
